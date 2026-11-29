@@ -11,3 +11,5 @@ dist/
 docs/media/*.png
 !docs/media/example.png
 web/scene.json
+_*.png
+*.log

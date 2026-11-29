@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # RM27 六轴臂镜像（网页版）
 set -e
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ fi
 
 echo ""
 echo "  [rm27-arm-mirror] web HMI  http://127.0.0.1:${PORT}"
-echo "  串口见 config/joints.yaml；没有真机时加 --no-serial"
+echo "  串口自动探测并支持插拔重连；没有真机时加 --no-serial"
 echo ""
 
 if command -v xdg-open >/dev/null 2>&1; then

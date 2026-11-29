@@ -5,13 +5,11 @@ from __future__ import annotations
 import argparse
 import sys
 import time
-from pathlib import Path
 
 import numpy as np
 
-from . import protocol
 from .model import DEFAULT_MODEL, ArmModel, JointMap
-from .serial_link import DEFAULT_BAUD, DEFAULT_PORT, describe_ports, read_frames
+from .serial_link import DEFAULT_BAUD, read_frames
 
 
 def _add_common(p: argparse.ArgumentParser) -> None:
@@ -19,10 +17,12 @@ def _add_common(p: argparse.ArgumentParser) -> None:
     `arm-mirror --port COM8 view` 与 `arm-mirror view --port COM8`。
     """
     default = argparse.SUPPRESS
-    p.add_argument("--port", default=DEFAULT_PORT if default is None else default,
-                   help="串口（默认读 config/joints.yaml）")
-    p.add_argument("--baud", type=int, default=DEFAULT_BAUD if default is None else default,
+    p.add_argument("--port", default=default,
+                   help="串口（默认自动探测：Linux by-id > ttyUSB > ttyACM；Windows 取 COM 口）")
+    p.add_argument("--baud", type=int, default=default,
                    help="波特率（默认 115200）")
+    p.add_argument("--list", action="store_true", default=default,
+                   help="列出可用串口后退出")
     p.add_argument("--model", default=str(DEFAULT_MODEL) if default is None else default,
                    help="MJCF 路径")
     p.add_argument("--sign", default=default, help="六轴方向（默认读 config/joints.yaml）")
@@ -88,8 +88,14 @@ def _run(args) -> int:
     n = 0
     frames = []
     t0 = time.time()
+
+    def say(msg: str) -> None:
+        print(f"[串口] {msg}", file=sys.stderr, flush=True)
+
     try:
-        for frame in read_frames(args.port, args.baud, check_crc=not args.no_crc):
+        deadline = (lambda: time.time() - t0 >= args.seconds) if args.seconds else None
+        for frame in read_frames(args.port, args.baud, check_crc=not args.no_crc,
+                                 reconnect=True, on_status=say, should_stop=deadline):
             n += 1
             target = jm.apply(frame.q)
             if args.clamp:
@@ -134,15 +140,50 @@ def _fill_defaults(ns) -> None:
     """argparse.SUPPRESS 的公共参数没传时补齐（否则 _run 里属性不存在）。"""
     from .config import serial as _serial_cfg
     defaults = dict(
-        port=_serial_cfg().get("port", DEFAULT_PORT),
+        port=_serial_cfg().get("port", ""),
         baud=_serial_cfg().get("baud", DEFAULT_BAUD),
         model=str(DEFAULT_MODEL),
         sign=None, zero=None, config=None,
         flip=False, clamp=False, no_crc=False, alpha=1.0, seconds=0.0,
+        list=False,
     )
     for k, v in defaults.items():
         if not hasattr(ns, k):
             setattr(ns, k, v)
+
+
+def _list_ports() -> int:
+    """`--list`：打印可用串口，标出自动探测会选哪个。"""
+    from .config import resolve_port
+    from .serial_link import available_ports
+
+    ports = available_ports()
+    chosen = resolve_port(None)
+    print(f"枚举到的串口（{len(ports)} 个）：{', '.join(ports) if ports else '（无）'}")
+    print(f"自动探测会使用：{chosen or '（没有可用串口）'}")
+    if len(ports) > 1:
+        print("多个候选时可显式指定：--port <端口>")
+    return 0
+
+
+def _resolve_port_arg(args) -> int:
+    """把配置/命令行里的端口解析成本机真实设备；不可用时给出提示并返回 2。"""
+    from .config import resolve_port
+    from .serial_link import describe_ports
+
+    wanted = getattr(args, "port", "") or ""
+    port = resolve_port(wanted)
+    if port is None:
+        print(f"没有找到可用串口（port={wanted or '自动探测'}）。")
+        print(f"当前系统串口：{describe_ports()}")
+        print("  · 检查 USB 线 / 板子是否上电，设备应出现在上面的列表里")
+        print("  · 手动指定：--port /dev/ttyUSB0（板载 UART：/dev/ttyS0、树莓派 /dev/ttyAMA0）")
+        print("  · 打开时报 Permission denied：sudo usermod -aG dialout $USER 后重新登录")
+        return 2
+    if wanted and port != wanted:
+        print(f"配置的 {wanted} 在本机不可用，已自动改用 {port}", file=sys.stderr)
+    args.port = port
+    return 0
 
 
 def main(argv=None) -> int:
@@ -156,12 +197,11 @@ def main(argv=None) -> int:
     if not args.cmd:
         args.cmd = "view"
 
-    from .serial_link import available_ports
-    if args.port not in available_ports():
-        print(f"打不开 {args.port}：系统当前串口 {describe_ports()}")
-        print("检查 USB、驱动、板子是否上电（设备管理器里应能看到该 COM 口）。")
-        print("串口可在 config/joints.yaml 的 serial.port 修改，或命令行 --port 指定。")
-        return 2
+    if args.list:
+        return _list_ports()
+    rc = _resolve_port_arg(args)
+    if rc:
+        return rc
 
     return _run(args)
 

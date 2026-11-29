@@ -14,3 +14,7 @@ web/scene.json
 _*.png
 *.log
 _chk.mjs
+webapp/node_modules/
+webapp/dist/
+webapp/.vite/
+webapp/coverage/

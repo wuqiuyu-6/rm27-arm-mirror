@@ -26,8 +26,11 @@ zero:
   joint6: 0.0
 
 serial:
-  # Windows: COM8    Ubuntu: /dev/ttyUSB0 或 /dev/serial/by-id/...
-  # 留空 = 自动探测（Windows 取第一个 COM 口，Linux 优先 /dev/serial/by-id）
-  port: COM8
+  # 留空 = 自动探测：Linux 依次找 /dev/serial/by-id/* → /dev/ttyUSB* → /dev/ttyACM*
+  #                 → /dev/ttyAMA*（by-id 名字插拔不变名，最稳）
+  #                 Windows 取 COM 口，USB 串口优先
+  # 也可以写死：/dev/ttyUSB0（板载 UART 写 /dev/ttyS0）、COM8
+  # 配置里写了别的平台的端口名（比如这台 Linux 上的 COM8）时会自动回退到探测结果。
+  port:
   baud: 115200
 

@@ -29,8 +29,8 @@ def test_joint_map_rejects_wrong_length():
 @pytest.mark.skipif(not DEFAULT_MODEL.is_file(), reason="模型文件不存在")
 def test_model_loads_six_joints():
     arm = ArmModel()
-    assert arm.model.njnt == 6
-    assert arm.joint_names == ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]
+    assert len(arm.arm_joints) == 6
+    assert arm.joint_names[:6] == ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"]
     assert len(arm.lo) == 6 and len(arm.hi) == 6
 
 
@@ -40,4 +40,4 @@ def test_clamp_and_outside():
     q = np.array([10.0, 10.0, 10.0, 10.0, 10.0, 10.0])
     clamped = arm.clamp(q)
     assert np.all(clamped <= arm.hi + 1e-9)
-    assert set(arm.outside(q)) == set(arm.joint_names)
+    assert set(arm.outside(q)) == set(arm.arm_joints)

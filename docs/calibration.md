@@ -11,7 +11,7 @@ sim_q[i] = sign[i] * raw_q[i] + zero[i]        （rad）
 ## 为什么需要标定
 
 固件发出的 `q` 是**它自己的模型**（HevRobot v1.0，`q_DH = q_URDF`）坐标；本仓库的 MJCF 来自
-`model/arm_v7` 的 URDF 导出。两边虽然都叫"关节角"，但：
+`armview` 包内 `models/arm_v7` 的 URDF 导出。两边虽然都叫"关节角"，但：
 
 1. 关节轴正方向可能整体相反（URDF `axis` 约定差异）；
 2. 个别关节的机械零位不同（装配 / 零点标定差异）；

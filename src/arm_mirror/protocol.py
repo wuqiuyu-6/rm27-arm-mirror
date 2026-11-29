@@ -13,7 +13,8 @@
 from __future__ import annotations
 
 import struct
-from typing import Iterator, NamedTuple
+from collections.abc import Iterator
+from typing import NamedTuple
 
 MAGIC = b"\xa5\x5a"
 FRAME_LEN = 58
